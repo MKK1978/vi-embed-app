@@ -1913,7 +1913,7 @@ requires-dist = [
     { name = "langchain", specifier = ">=1.0" },
     { name = "langchain-google-genai", specifier = ">=4.0" },
     { name = "sasvi", specifier = "~=0.3.0" },
-    { name = "streamlit", specifier = ">=1.50" },
+    { name = "streamlit", specifier = ">=1.51" },
 ]
 
 [package.metadata.requires-dev]

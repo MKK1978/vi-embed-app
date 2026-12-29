@@ -3,6 +3,7 @@ Each new chat starts the set-up again."""
 
 import logging
 import os
+import re
 from html import escape
 
 import streamlit as st
@@ -25,7 +26,36 @@ state.setdefault("llm", None)  # (API key, model name) once tested
 state.setdefault("begun", False)  # True after Begin chat
 state.setdefault("history", [])
 state.setdefault("chat_no", 0)
+state.setdefault("page_server", "")  # the server whose page this app is embedded in
 state.setdefault("last_sign_in", ("", ""))  # server and user ID only, to refill the form if the link drops
+
+
+# A framed app cannot read the address bar, but the browser tells it which sites it is framed by.
+# The outermost one is Visual Investigator. Firefox may only offer the referrer.
+FIND_SERVER = st.components.v2.component("find_server", html="<span></span>", js="""
+export default function ({ setStateValue }) {
+  let found = "";
+  try {
+    const sites = window.location.ancestorOrigins;
+    if (sites && sites.length) found = sites[sites.length - 1];
+  } catch (e) {}
+  for (let w = window; !found; w = w.parent) {
+    try {
+      const from = w.document.referrer ? new URL(w.document.referrer).origin : "";
+      if (from && from !== window.location.origin) found = from;
+    } catch (e) { break; }
+    if (w === w.parent) break;
+  }
+  if (window.self !== window.top && found && found !== window.location.origin) setStateValue("server", found);
+}
+""")
+
+
+def find_server() -> None:
+    """Fills state.page_server when the app is embedded. Otherwise the user types the address."""
+    found = FIND_SERVER(key="find-server", on_server_change=lambda: None).server or ""
+    if re.fullmatch(r"https://[\w.-]+(:\d+)?", found) and not found.endswith((".streamlit.app", ".streamlit.io")):
+        state.page_server = found
 
 
 def setting(name: str, default: str = "") -> str:
@@ -82,10 +112,13 @@ connected = state.light == "on"
 
 
 def server_form() -> None:
+    find_server()
     server, user = state.last_sign_in
+    server = server or state.page_server
     with st.form(f"sign-in-{state.chat_no}", border=False):
         address = st.text_input("Server address", server,
-                                placeholder="https://your-viya-server.example.com")
+                                placeholder="https://your-viya-server.example.com",
+                                help="Filled in when the app is embedded in Visual Investigator. Check it is yours.")
         user_id = st.text_input("User ID", user, autocomplete="username")
         password = st.text_input("Password", type="password", autocomplete="current-password")
         verify = st.checkbox("Check the server's certificate", value=True,

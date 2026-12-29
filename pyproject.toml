@@ -5,7 +5,7 @@ description = "Streamlit app skeleton to embed in SAS Visual Investigator"
 readme = "README.md"
 requires-python = ">=3.12"
 dependencies = [
-    "streamlit>=1.50",
+    "streamlit>=1.51",
     "sasvi~=0.3.0",
     "langchain>=1.0",
     "langchain-google-genai>=4.0",
