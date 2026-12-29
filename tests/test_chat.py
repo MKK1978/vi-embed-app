@@ -12,6 +12,7 @@ import assistant.agent
 import assistant.connection as connection
 from assistant.agent import answer
 from assistant.connection import ConnectionProblem, VIConnection, clean_url
+from assistant.vi_tools import make_tools
 
 
 def fake_server(request: httpx2.Request) -> httpx2.Response:
@@ -153,3 +154,26 @@ def test_app_key_is_used_when_left_empty(app, monkeypatch):
     sign_in(app, "right")
     use_model(app, "")
     assert app.session_state["llm"][0] == "from-app"
+
+
+def test_save_without_testing_never_calls_the_server(app, monkeypatch):
+    def fail(self):
+        raise AssertionError("called the server")
+
+    monkeypatch.setattr(connection.VIConnection, "check", fail)
+    for box, value in zip(app.text_input, ("viya.example.test", "manasvi", "right"), strict=True):
+        box.input(value)
+    press(app, "Save without testing")
+    assert app.session_state["light"] == "saved"
+    use_model(app, "k")
+    press(app, "Begin chat")
+    app.chat_input[0].set_value("Which entities do we have?").run()
+    assert app.chat_message[-1].markdown[0].value == "You have one entity: Customer."
+
+
+def test_tool_says_so_when_the_server_cannot_be_reached():
+    def down(request):
+        raise httpx2.ConnectTimeout("timed out", request=request)
+
+    vi = VIConnection("viya.example.test", "manasvi", "right", transport=httpx2.MockTransport(down))
+    assert make_tools(vi)[0].invoke({}).startswith("Failed: Could not reach")

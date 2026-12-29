@@ -9,6 +9,7 @@ BASE = """
 [data-testid="stHeader"] { background: transparent; }
 .dot { width: .6rem; height: .6rem; border-radius: 50%; background: #7E889A; flex: none; }
 .dot.on { background: #1FA652; box-shadow: 0 0 0 4px #1FA6522B; }
+.dot.saved { background: #E8A317; box-shadow: 0 0 0 4px #E8A3172B; }
 .dot.lost { background: #D3352B; box-shadow: 0 0 0 4px #D3352B2B; }
 """
 
@@ -63,6 +64,7 @@ circle.node.on { fill: #0766D1; stroke: #4398F9; }
 circle.node.lost { stroke: #FF8A80; }
 circle.lamp { fill: #7E889A; stroke: #032954; stroke-width: 3; }
 circle.lamp.on { fill: #35C46C; }
+circle.lamp.saved { fill: #F2B63C; }
 circle.lamp.lost { fill: #FF6257; }
 path { fill: none; stroke: #fff; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 """

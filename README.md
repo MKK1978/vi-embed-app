@@ -9,6 +9,7 @@ A Streamlit chat to embed in SAS Visual Investigator (VI). It opens on the chat.
   (get one at https://aistudio.google.com/apikey). Each is tested, then "Begin chat" becomes available.
 - Inside VI the server address is filled in from the page the app is embedded in. Check it before signing in.
 - These details stay in memory for that chat only. "New chat", refreshing or closing the page clears them.
+- "Save without testing" keeps the details for the tools without calling the server. The light is then amber.
 - Light: green = signed in and VI answered, red = connection lost, grey = not connected. It checks again
   every two minutes.
 - Optional: to give everyone one shared key, copy `.streamlit/secrets.toml.example` to

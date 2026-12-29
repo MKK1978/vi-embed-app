@@ -21,7 +21,7 @@ MODELS = ["gemini-flash-latest", "gemini-3.8-flash", "gemini-3.6-flash", "gemini
 IDEAS = ["Which entities do we have?", "What can you do?"]
 state = st.session_state
 state.setdefault("vi", None)
-state.setdefault("light", "off")  # off, on or lost
+state.setdefault("light", "off")  # off, on, lost or saved (details kept but not tested)
 state.setdefault("llm", None)  # (API key, model name) once tested
 state.setdefault("begun", False)  # True after Begin chat
 state.setdefault("history", [])
@@ -82,7 +82,7 @@ def user_says(text: str, number: int) -> None:
 @st.fragment(run_every=120 if state.vi else None)
 def light() -> None:
     """The status light. It calls VI again every two minutes, so green means it still works."""
-    if state.vi and state.timer_run:
+    if state.vi and state.timer_run and state.light != "saved":
         from assistant.connection import ConnectionProblem
 
         try:
@@ -96,6 +96,8 @@ def light() -> None:
     state.timer_run = True
     if state.light == "on":
         server = ("on", state.vi.url.removeprefix("https://"))
+    elif state.light == "saved":
+        server = ("saved", "Saved, not tested")
     else:
         server = ("lost", "Connection lost") if state.light == "lost" else ("", "Not connected")
     model = ("on", state.llm[1]) if state.llm else ("", "Not connected")
@@ -108,7 +110,7 @@ def light() -> None:
 
 
 state.timer_run = False  # a normal page run only draws the light; the timer also checks it
-connected = state.light == "on"
+connected = state.light in ("on", "saved")  # the tools have server details to use
 
 
 def server_form() -> None:
@@ -124,21 +126,25 @@ def server_form() -> None:
         verify = st.checkbox("Check the server's certificate", value=True,
                              help="Turn off only for a test server with a self-signed certificate.")
         go = st.form_submit_button("Connect", type="primary", icon=":material/link:", width="stretch")
+        save = st.form_submit_button("Save without testing", icon=":material/save:", width="stretch",
+                                     help="Keeps the details for the tools. Tools that call the server still need "
+                                     "to reach it from where this app runs.")
     st.caption("Kept in memory for this chat only. Never saved, and never sent to the AI model.")
-    if not go:
+    if not (go or save):
         return
     with st.spinner("Getting ready. The first time can take a minute"):
         from assistant.connection import ConnectionProblem, VIConnection
     try:
-        with st.spinner("Connecting"):
-            vi = VIConnection(address, user_id, password, verify=verify)
-            vi.check()
+        vi = VIConnection(address, user_id, password, verify=verify)
+        if go:
+            with st.spinner("Connecting"):
+                vi.check()
     except ConnectionProblem as error:
         st.error(str(error))
         return
     if state.vi:
         state.vi.close()
-    state.vi, state.light, state.last_sign_in = vi, "on", (vi.url, vi.user)
+    state.vi, state.light, state.last_sign_in = vi, "on" if go else "saved", (vi.url, vi.user)
     if not state.llm:
         state.next_tab = MODEL_TAB
     st.rerun()
@@ -182,14 +188,21 @@ def set_up() -> None:
         state[tab_key] = state.pop("next_tab")
     first, second = st.tabs([SERVER_TAB, MODEL_TAB], key=tab_key, on_change="rerun")
     with first:
-        if connected:
+        if state.light == "saved":
+            st.info(f"Saved for the tools, not tested: {state.vi.url.removeprefix('https://')} as {state.vi.user}",
+                    icon=":material/save:")
+            if st.button("Change server details", type="tertiary"):
+                state.vi.close()
+                state.vi, state.light = None, "off"
+                st.rerun()
+        elif connected:
             st.success(f"Connected to {state.vi.url.removeprefix('https://')} as {state.vi.user}",
                        icon=":material/check_circle:")
         else:
             server_form()
     with second:
         if not connected:
-            st.info("Connect to the server first.", icon=":material/lock:")
+            st.info("Complete the server step first.", icon=":material/lock:")
         elif state.llm:
             st.success(f"{state.llm[1]} is ready", icon=":material/check_circle:")
             if st.button("Change model", type="tertiary"):
